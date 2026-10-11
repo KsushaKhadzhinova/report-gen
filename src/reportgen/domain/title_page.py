@@ -46,6 +46,8 @@ def _lab_title_page(meta: dict, value: dict) -> list[TitleLine]:
     if meta.get("discipline"):
         lines.append(TitleLine(CENTER, "по дисциплине"))
         lines.append(TitleLine(CENTER, f"«{meta['discipline']}»"))
+    if meta.get("variant"):
+        lines.append(TitleLine(CENTER, f"Вариант {meta['variant']}"))
     lines += _blank(BLANKS_BEFORE_SIGNATURES + 1)
     lines.append(TitleLine(SIGNATURE, meta.get("group") or "", meta.get("student_label") or "Выполнил:"))
     lines.append(TitleLine(SIGNATURE, value["student"], ""))
