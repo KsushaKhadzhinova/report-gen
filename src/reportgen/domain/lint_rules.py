@@ -50,7 +50,7 @@ def _body_text(blocks: list[Block]) -> str:
 
 
 def _is_referenced(body: str, noun_stem: str, number: str) -> bool:
-    return re.search(rf"{noun_stem}\w*\s+{re.escape(number)}", body) is not None
+    return re.search(rf"{noun_stem}\w*\s+{re.escape(number.lower())}", body) is not None
 
 
 def _check_heading(block: Block, previous_level: int) -> list[Issue]:
