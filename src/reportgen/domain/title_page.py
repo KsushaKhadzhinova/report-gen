@@ -66,7 +66,7 @@ def _strict_title_page(meta: dict, value: dict) -> list[TitleLine]:
     lines += _blank(2)
     lines += [TitleLine(FIELD, value["faculty"], "Факультет"), *_blank()]
     lines += [TitleLine(FIELD, value["department"], "Кафедра")]
-    lines += _blank(3)
+    lines += _blank(4)
     lines.append(TitleLine(CENTER, meta.get("document_type") or "ОТЧЁТ"))
     lines.append(TitleLine(CENTER, meta.get("work_kind") or "по лабораторной работе"))
     if meta.get("discipline"):

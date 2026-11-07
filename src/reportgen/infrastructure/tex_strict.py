@@ -68,34 +68,40 @@ def _heading(block: Block) -> str:
 
 
 def _table(block: Block) -> str:
+    """Таблица идёт строго по порядку текста. Длинная таблица переносится на следующую страницу
+    с подписью «Продолжение таблицы N» и повторённой шапкой (как в образце владельца)."""
     rows = block.rows
     columns = max(len(r) for r in rows)
-    out = []
-    for index, chunk in enumerate(strict.table_chunks(rows, columns)):
-        title = standard.table_caption(block.number, block.caption) if index == 0 else strict.continuation_title(block.number)
-        if index == 0 and not block.caption:
-            title = ""
-        wexpr = r"\dimexpr(\textwidth-%.1fpt)/%d-8pt\relax" % ((columns + 1) * 0.4, columns)
-        spec = "|" + "|".join([r">{\raggedright\arraybackslash}p{" + wexpr + "}"] * columns) + "|"
-        out.append(r"\begin{table}[htbp]")
-        out.append(r"\noindent\begin{minipage}{\textwidth}\setlength{\tabcolsep}{4pt}")
-        if title:
-            out.append(r"\noindent " + base.escape(title) + r"\par\nopagebreak\vspace{2pt}")
-        out.append(r"{\small\noindent\begin{tabular}{%s}" % spec)
-        out.append(r"\hline")
-        for r, row in enumerate(chunk):
-            cells = []
-            for c in range(columns):
-                text = row[c] if c < len(row) else ""
-                tex = base.inline(text)
-                if r == 0 or strict.is_short_cell(text):
-                    bar = "|" if c == 0 else ""
-                    tex = r"\multicolumn{1}{%s>{\centering\arraybackslash}p{%s}|}{%s}" % (bar, wexpr, tex)
-                cells.append(tex)
-            out.append(" & ".join(cells) + r" \\ \hline")
-        out.append(r"\end{tabular}}")
-        out.append(r"\end{minipage}")
-        out.append(r"\end{table}")
+    title = standard.table_caption(block.number, block.caption) if block.caption else ""
+    wexpr = r"\dimexpr(\textwidth-%.1fpt)/%d-8pt\relax" % ((columns + 1) * 0.4, columns)
+    spec = "|" + "|".join([r">{\raggedright\arraybackslash}p{" + wexpr + "}"] * columns) + "|"
+
+    def row_tex(r, row):
+        cells = []
+        for c in range(columns):
+            text = row[c] if c < len(row) else ""
+            tex = base.inline(text)
+            if r == 0 or strict.is_short_cell(text):
+                bar = "|" if c == 0 else ""
+                tex = r"\multicolumn{1}{%s>{\centering\arraybackslash}p{%s}|}{%s}" % (bar, wexpr, tex)
+            cells.append(tex)
+        return " & ".join(cells) + r" \\ \hline"
+
+    out = [r"\par\addvspace{\baselineskip}\needsp{7\baselineskip}"]
+    if title:
+        out.append(r"\noindent " + base.escape(title) + r"\par\nopagebreak\vspace{2pt}")
+    out.append(r"{\small\setlength{\tabcolsep}{4pt}\setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}\setlength{\LTpre}{0pt}\setlength{\LTpost}{\baselineskip}")
+    out.append(r"\noindent\begin{longtable}{%s}" % spec)
+    out.append(r"\hline")
+    out.append(row_tex(0, rows[0]))
+    out.append(r"\endfirsthead")
+    out.append(r"\multicolumn{%d}{@{}l}{\normalsize %s}\\[4pt]" % (columns, base.escape(strict.continuation_title(block.number))))
+    out.append(r"\hline")
+    out.append(row_tex(0, rows[0]))
+    out.append(r"\endhead")
+    for r, row in enumerate(rows[1:], 1):
+        out.append(row_tex(r, row))
+    out.append(r"\end{longtable}}")
     return "\n".join(out)
 
 
@@ -114,24 +120,22 @@ def _figure(block: Block, build_dir: Path, base_dir: Path, counter: int) -> str:
             image.transpose(Image.ROTATE_90).save(target)
     if wide:
         return (
-            "\\begin{figure}[p]\n"
-            "\\noindent\\hfill\\begin{minipage}[c][0.88\\textheight][c]{0.86\\textwidth}\\centering"
-            f"\\includegraphics[width=\\linewidth,height=0.88\\textheight,keepaspectratio]{{figures/{target.name}}}"
+            "\\clearpage\n"
+            "\\noindent\\hfill\\begin{minipage}[c][0.9\\textheight][c]{0.86\\textwidth}\\centering"
+            f"\\includegraphics[width=\\linewidth,height=0.9\\textheight,keepaspectratio]{{figures/{target.name}}}"
             "\\end{minipage}\\hspace{4mm}%\n"
-            "\\begin{minipage}[c][0.88\\textheight][c]{12mm}\\centering"
-            f"\\rotatebox{{90}}{{\\parbox{{0.88\\textheight}}{{\\centering {caption}}}}}"
-            "\\end{minipage}\\hfill\\null\n"
-            "\\end{figure}"
+            "\\begin{minipage}[c][0.9\\textheight][c]{12mm}\\centering"
+            f"\\rotatebox{{90}}{{\\parbox{{0.9\\textheight}}{{\\centering {caption}}}}}"
+            "\\end{minipage}\\hfill\\null\\par\n\\clearpage"
         )
     target = target_dir / f"fig{counter}{source.suffix.lower()}"
     shutil.copyfile(source, target)
     return (
-        "\\begin{figure}[htbp]\n"
+        "\\par\\addvspace{\\baselineskip}\n"
         "\\noindent\\begin{minipage}{\\textwidth}\\centering\n"
         f"\\includegraphics[width=\\textwidth,height=0.80\\textheight,keepaspectratio]{{figures/{target.name}}}\\par\n"
         f"{caption}\n"
-        "\\end{minipage}\n"
-        "\\end{figure}"
+        "\\end{minipage}\\par\n\\vspace{\\baselineskip}"
     )
 
 
