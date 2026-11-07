@@ -187,6 +187,12 @@ def _contents() -> str:
 
 class TexRenderer:
     def render(self, blocks: list[Block], meta: dict, base_dir: Path, output: Path) -> Path:
+        from reportgen.domain import strict_layout
+
+        if strict_layout.is_strict(meta):
+            from reportgen.infrastructure.tex_strict import StrictTexRenderer
+
+            return StrictTexRenderer().render(blocks, meta, base_dir, output)
         build_dir = output.parent
         build_dir.mkdir(parents=True, exist_ok=True)
         parts = [_preamble()]

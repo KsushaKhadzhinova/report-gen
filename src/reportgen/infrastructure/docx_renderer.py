@@ -263,6 +263,12 @@ def _list(doc: Document, block: Block) -> None:
 
 class DocxRenderer:
     def render(self, blocks: list[Block], meta: dict, base_dir: Path, output: Path) -> Path:
+        from reportgen.domain import strict_layout
+
+        if strict_layout.is_strict(meta):
+            from reportgen.infrastructure.docx_strict import StrictDocxRenderer
+
+            return StrictDocxRenderer().render(blocks, meta, base_dir, output)
         doc = Document()
         _configure_styles(doc)
         _configure_listing_style(doc)

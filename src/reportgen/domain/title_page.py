@@ -15,7 +15,7 @@ DEFAULT_CITY = "Минск"
 BLANKS_BEFORE_SIGNATURES = 4
 BLANKS_BEFORE_FOOTER = 8
 
-CENTER, FIELD, SIGNATURE, BLANK = "center", "field", "signature", "blank"
+CENTER, FIELD, SIGNATURE, BLANK, BOTTOM = "center", "field", "signature", "blank", "bottom"
 
 
 @dataclass(frozen=True)
@@ -58,9 +58,37 @@ def _lab_title_page(meta: dict, value: dict) -> list[TitleLine]:
     return lines
 
 
+def _strict_title_page(meta: dict, value: dict) -> list[TitleLine]:
+    """Строгий титульный лист: «Выполнил» и «Проверил» по центру, город и год в последней строке листа."""
+    lines = [TitleLine(CENTER, meta.get("ministry") or DEFAULT_MINISTRY), *_blank()]
+    lines.append(TitleLine(CENTER, "Учреждение образования"))
+    lines += [TitleLine(CENTER, line) for line in (meta.get("university_lines") or DEFAULT_UNIVERSITY_LINES)]
+    lines += _blank(2)
+    lines += [TitleLine(FIELD, value["faculty"], "Факультет"), *_blank()]
+    lines += [TitleLine(FIELD, value["department"], "Кафедра")]
+    lines += _blank(3)
+    lines.append(TitleLine(CENTER, meta.get("document_type") or "ОТЧЁТ"))
+    lines.append(TitleLine(CENTER, meta.get("work_kind") or "по лабораторной работе"))
+    if meta.get("discipline"):
+        lines.append(TitleLine(CENTER, "по дисциплине"))
+        lines.append(TitleLine(CENTER, f"«{meta['discipline']}»"))
+    if meta.get("title"):
+        lines += [*_blank(), TitleLine(CENTER, "на тему"), TitleLine(CENTER, meta["title"].upper(), bold=True)]
+    lines += _blank(4)
+    if meta.get("group"):
+        lines.append(TitleLine(CENTER, f"Группа {meta['group']}"))
+    lines.append(TitleLine(CENTER, f"{meta.get('student_label') or 'Выполнил:'} {value['student']}"))
+    lines += _blank()
+    lines.append(TitleLine(CENTER, f"{meta.get('supervisor_label') or 'Проверил:'} {value['supervisor']}"))
+    lines.append(TitleLine(BOTTOM, f"{meta.get('city') or DEFAULT_CITY} {meta.get('year') or ''}".strip()))
+    return lines
+
+
 def build_title_page(meta: dict) -> list[TitleLine]:
     """Состав титульного листа по образцу пояснительных записок БГУИР; личные поля при отсутствии данных заменяются заглушками."""
     value = {key: meta.get(key) or PLACEHOLDERS[key] for key in PLACEHOLDERS}
+    if str(meta.get("layout", "")).lower() == "strict":
+        return _strict_title_page(meta, value)
     if meta.get("title_style") == "lab":
         return _lab_title_page(meta, value)
     lines = [TitleLine(CENTER, meta.get("ministry") or DEFAULT_MINISTRY), *_blank()]
