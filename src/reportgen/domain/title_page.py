@@ -74,12 +74,12 @@ def _strict_title_page(meta: dict, value: dict) -> list[TitleLine]:
         lines.append(TitleLine(CENTER, f"«{meta['discipline']}»"))
     if meta.get("title"):
         lines += [*_blank(), TitleLine(CENTER, "на тему"), TitleLine(CENTER, meta["title"].upper(), bold=True)]
-    lines += _blank(4)
+    lines += _blank(6)
     if meta.get("group"):
-        lines.append(TitleLine(CENTER, f"Группа {meta['group']}"))
-    lines.append(TitleLine(CENTER, f"{meta.get('student_label') or 'Выполнил:'} {value['student']}"))
-    lines += _blank()
-    lines.append(TitleLine(CENTER, f"{meta.get('supervisor_label') or 'Проверил:'} {value['supervisor']}"))
+        lines += [TitleLine(SIGNATURE, meta["group"], "Группа:"), *_blank()]
+    lines.append(TitleLine(SIGNATURE, value["student"], meta.get("student_label") or "Выполнил:"))
+    lines += _blank(2)
+    lines.append(TitleLine(SIGNATURE, value["supervisor"], meta.get("supervisor_label") or "Проверил:"))
     lines.append(TitleLine(BOTTOM, f"{meta.get('city') or DEFAULT_CITY} {meta.get('year') or ''}".strip()))
     return lines
 

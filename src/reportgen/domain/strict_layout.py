@@ -43,19 +43,29 @@ def table_chunks(rows: list[list[str]], columns: int) -> list[list[list[str]]]:
     if not rows:
         return [rows]
     header, body = rows[0], rows[1:]
+    head_lines = row_lines(header, columns)
+    total = sum(row_lines(r, columns) for r in body)
+    parts = max(1, math.ceil((total + head_lines) / CHUNK_LINES))
+    target = total / parts            # части делятся поровну, последняя не остаётся из одной строки
     chunks: list[list[list[str]]] = []
     current = [header]
-    used = row_lines(header, columns)
+    used = 0.0
     for row in body:
         need = row_lines(row, columns)
-        if len(current) > 1 and used + need > CHUNK_LINES:
+        if len(current) > 1 and len(chunks) < parts - 1 and used + need / 2 > target:
             chunks.append(current)
             current = [header]
-            used = row_lines(header, columns)
+            used = 0.0
         current.append(row)
         used += need
     chunks.append(current)
     return chunks
+
+
+def is_short_cell(text: str) -> bool:
+    """Отдельные слова, короткие словосочетания и числа в таблицах выравниваются по центру."""
+    text = text.strip()
+    return len(text.split()) <= 3 and len(text) <= 28
 
 
 def continuation_title(number: str) -> str:

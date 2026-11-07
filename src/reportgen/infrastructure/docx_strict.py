@@ -59,8 +59,6 @@ def _anchor_paragraph(doc, flow: _Flow) -> None:
 
 
 def _heading(doc, block: Block, flow: _Flow, first: bool) -> None:
-    if block.level == 1 and not first:
-        flow.page_break = True
     paragraph = doc.add_paragraph(style=f"Heading {block.level}")
     label = f"{block.number} " if block.number else ""
     paragraph.add_run(f"{label}{block.text}").bold = True
@@ -69,7 +67,7 @@ def _heading(doc, block: Block, flow: _Flow, first: bool) -> None:
     else:
         paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
         paragraph.paragraph_format.first_line_indent = Cm(standard.PARAGRAPH_INDENT_CM)
-    flow.place(paragraph, own_gap=block.level >= 2)
+    flow.place(paragraph, own_gap=not first)
 
 
 def _body(doc, text: str, flow: _Flow):
@@ -120,12 +118,14 @@ def _table(doc, block: Block, flow: _Flow) -> None:
                 cell.width = Mm(strict.TEXT_WIDTH_MM / columns)
                 cell.text = ""
                 paragraph = cell.paragraphs[0]
-                paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER if r == 0 else WD_ALIGN_PARAGRAPH.LEFT
+                text = row[c] if c < len(row) else ""
+                centered = r == 0 or strict.is_short_cell(text)
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER if centered else WD_ALIGN_PARAGRAPH.LEFT
                 paragraph.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
                 paragraph.paragraph_format.keep_with_next = r != last
-                run = paragraph.add_run(row[c] if c < len(row) else "")
+                run = paragraph.add_run(text)
                 run.font.size = Pt(12)
-                run.bold = r == 0
+                run.bold = False
         flow.gap = True
 
 

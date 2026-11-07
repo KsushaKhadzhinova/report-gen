@@ -13,10 +13,25 @@ from reportgen.domain.title_page import BLANK, BOTTOM, CENTER, FIELD, build_titl
 from reportgen.infrastructure import tex_renderer as base
 from reportgen.infrastructure.safe_paths import resolve_inside
 
-EXTRA = r"""\renewcommand{\reportplain}[1]{\clearpage\begin{center}\textbf{#1}\end{center}\vspace{\baselineskip}\addcontentsline{toc}{section}{#1}}
-\newcommand{\reportplainleft}[1]{\clearpage\noindent\hspace{\parindent}\textbf{#1}\par\vspace{\baselineskip}\addcontentsline{toc}{section}{#1}}
-\renewcommand{\reportsection}[2]{\par\addvspace{\baselineskip}\noindent\hspace{\parindent}\textbf{#1 #2}\par\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{subsection}{#1 #2}}
-\renewcommand{\reportsubsection}[2]{\par\addvspace{\baselineskip}\noindent\hspace{\parindent}\textbf{#1 #2}\par\nobreak\vspace{\baselineskip}\nobreak}
+EXTRA = r"""\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+\setlength{\floatsep}{18pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{18pt plus 2pt minus 2pt}
+\setlength{\intextsep}{18pt plus 2pt minus 2pt}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.95}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.7}
+\newcommand{\needsp}[1]{\par\ifdim\pagegoal<\maxdimen\dimen0=\pagegoal\advance\dimen0 by -\pagetotal\ifdim\dimen0<#1\relax\vfil\penalty-10000\fi\fi}
+\renewcommand{\reportchapter}[2]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\noindent\hspace{\parindent}\textbf{#1 #2}\par\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{section}{#1 #2}}
+\renewcommand{\reportplain}[1]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\begin{center}\textbf{#1}\end{center}\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{section}{#1}}
+\newcommand{\reportplainleft}[1]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\noindent\hspace{\parindent}\textbf{#1}\par\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{section}{#1}}
+\renewcommand{\reportsection}[2]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\noindent\hspace{\parindent}\textbf{#1 #2}\par\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{subsection}{#1 #2}}
+\renewcommand{\reportsubsection}[2]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\noindent\hspace{\parindent}\textbf{#1 #2}\par\nobreak\vspace{\baselineskip}\nobreak}
 """
 
 
@@ -60,22 +75,27 @@ def _table(block: Block) -> str:
         title = standard.table_caption(block.number, block.caption) if index == 0 else strict.continuation_title(block.number)
         if index == 0 and not block.caption:
             title = ""
-        width = r"p{\dimexpr(\textwidth-%.1fpt)/%d-8pt\relax}" % ((columns + 1) * 0.4, columns)
-        spec = "|" + "|".join([r">{\raggedright\arraybackslash}" + width] * columns) + "|"
-        out.append(r"\par\addvspace{\baselineskip}")
+        wexpr = r"\dimexpr(\textwidth-%.1fpt)/%d-8pt\relax" % ((columns + 1) * 0.4, columns)
+        spec = "|" + "|".join([r">{\raggedright\arraybackslash}p{" + wexpr + "}"] * columns) + "|"
+        out.append(r"\begin{table}[htbp]")
         out.append(r"\noindent\begin{minipage}{\textwidth}\setlength{\tabcolsep}{4pt}")
         if title:
             out.append(r"\noindent " + base.escape(title) + r"\par\nopagebreak\vspace{2pt}")
-        out.append(r"\noindent\begin{tabular}{%s}" % spec)
+        out.append(r"{\small\noindent\begin{tabular}{%s}" % spec)
         out.append(r"\hline")
         for r, row in enumerate(chunk):
-            cells = [base.inline(row[c]) if c < len(row) else "" for c in range(columns)]
-            if r == 0:
-                cells = [r"\textbf{%s}" % cell if cell else cell for cell in cells]
+            cells = []
+            for c in range(columns):
+                text = row[c] if c < len(row) else ""
+                tex = base.inline(text)
+                if r == 0 or strict.is_short_cell(text):
+                    bar = "|" if c == 0 else ""
+                    tex = r"\multicolumn{1}{%s>{\centering\arraybackslash}p{%s}|}{%s}" % (bar, wexpr, tex)
+                cells.append(tex)
             out.append(" & ".join(cells) + r" \\ \hline")
-        out.append(r"\end{tabular}")
-        out.append(r"\end{minipage}\par")
-    out.append(r"\vspace{\baselineskip}")
+        out.append(r"\end{tabular}}")
+        out.append(r"\end{minipage}")
+        out.append(r"\end{table}")
     return "\n".join(out)
 
 
@@ -94,22 +114,24 @@ def _figure(block: Block, build_dir: Path, base_dir: Path, counter: int) -> str:
             image.transpose(Image.ROTATE_90).save(target)
     if wide:
         return (
-            "\\clearpage\\thispagestyle{fancy}\n"
-            "\\noindent\\hfill\\begin{minipage}[c][0.92\\textheight][c]{0.86\\textwidth}\\centering"
-            f"\\includegraphics[width=\\linewidth,height=0.92\\textheight,keepaspectratio]{{figures/{target.name}}}"
+            "\\begin{figure}[p]\n"
+            "\\noindent\\hfill\\begin{minipage}[c][0.88\\textheight][c]{0.86\\textwidth}\\centering"
+            f"\\includegraphics[width=\\linewidth,height=0.88\\textheight,keepaspectratio]{{figures/{target.name}}}"
             "\\end{minipage}\\hspace{4mm}%\n"
-            "\\begin{minipage}[c][0.92\\textheight][c]{12mm}\\centering"
-            f"\\rotatebox{{90}}{{\\parbox{{0.92\\textheight}}{{\\centering {caption}}}}}"
-            "\\end{minipage}\\hfill\\null\\par\n\\clearpage"
+            "\\begin{minipage}[c][0.88\\textheight][c]{12mm}\\centering"
+            f"\\rotatebox{{90}}{{\\parbox{{0.88\\textheight}}{{\\centering {caption}}}}}"
+            "\\end{minipage}\\hfill\\null\n"
+            "\\end{figure}"
         )
     target = target_dir / f"fig{counter}{source.suffix.lower()}"
     shutil.copyfile(source, target)
     return (
-        "\\par\\addvspace{\\baselineskip}\n"
+        "\\begin{figure}[htbp]\n"
         "\\noindent\\begin{minipage}{\\textwidth}\\centering\n"
-        f"\\includegraphics[width=\\textwidth,height=0.82\\textheight,keepaspectratio]{{figures/{target.name}}}\\par\n"
+        f"\\includegraphics[width=\\textwidth,height=0.80\\textheight,keepaspectratio]{{figures/{target.name}}}\\par\n"
         f"{caption}\n"
-        "\\end{minipage}\\par\n\\vspace{\\baselineskip}"
+        "\\end{minipage}\n"
+        "\\end{figure}"
     )
 
 
