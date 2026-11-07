@@ -27,9 +27,9 @@ EXTRA = r"""\widowpenalty=10000
 \renewcommand{\textfraction}{0.05}
 \renewcommand{\floatpagefraction}{0.7}
 \newcommand{\needsp}[1]{\par\ifdim\pagegoal<\maxdimen\dimen0=\pagegoal\advance\dimen0 by -\pagetotal\ifdim\dimen0<#1\relax\vfil\penalty-10000\fi\fi}
-\renewcommand{\reportchapter}[2]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\noindent\hspace{\parindent}\textbf{#1 #2}\par\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{section}{#1 #2}}
-\renewcommand{\reportplain}[1]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\begin{center}\textbf{#1}\end{center}\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{section}{#1}}
-\newcommand{\reportplainleft}[1]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\noindent\hspace{\parindent}\textbf{#1}\par\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{section}{#1}}
+\renewcommand{\reportchapter}[2]{\clearpage\noindent\hspace{\parindent}\textbf{#1 #2}\par\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{section}{#1 #2}}
+\renewcommand{\reportplain}[1]{\clearpage\begin{center}\textbf{#1}\end{center}\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{section}{#1}}
+\newcommand{\reportplainleft}[1]{\clearpage\noindent\hspace{\parindent}\textbf{#1}\par\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{section}{#1}}
 \renewcommand{\reportsection}[2]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\noindent\hspace{\parindent}\textbf{#1 #2}\par\nobreak\vspace{\baselineskip}\nobreak\addcontentsline{toc}{subsection}{#1 #2}}
 \renewcommand{\reportsubsection}[2]{\par\addvspace{\baselineskip}\needsp{4\baselineskip}\noindent\hspace{\parindent}\textbf{#1 #2}\par\nobreak\vspace{\baselineskip}\nobreak}
 """

@@ -59,6 +59,8 @@ def _anchor_paragraph(doc, flow: _Flow) -> None:
 
 
 def _heading(doc, block: Block, flow: _Flow, first: bool) -> None:
+    if block.level == 1:
+        flow.page_break = True      # разделы (ЦЕЛЬ РАБОТЫ, ХОД РАБОТЫ, ВЫВОДЫ) начинаются с новой страницы, подпункты нет
     paragraph = doc.add_paragraph(style=f"Heading {block.level}")
     label = f"{block.number} " if block.number else ""
     paragraph.add_run(f"{label}{block.text}").bold = True
