@@ -43,7 +43,7 @@ def clean_model_output(text: str) -> str:
 
 
 def heading_line(section: Section) -> str:
-    suffix = "" if section.numbered else " {-}"
+    suffix = " {app}" if section.appendix else "" if section.numbered else " {-}"
     return f"{'#' * section.level} {section.title}{suffix}"
 
 

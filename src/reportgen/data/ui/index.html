@@ -54,7 +54,17 @@
     <div class="row">
       <div><label for="new-name">Название папки</label><input id="new-name" placeholder="kursach"></div>
       <div><label for="new-title">Тема работы</label><input id="new-title" placeholder="Тема работы"></div>
-      <div><label for="new-type">Вид</label><select id="new-type"><option value="coursework">Курсовой проект</option><option value="lab">Лабораторная</option></select></div>
+      <div><label for="new-type">Вид</label><select id="new-type"><option value="coursework">Курсовой проект</option><option value="lab">Лабораторная</option><option value="practical">Практическое занятие</option><option value="thesis">Дипломный проект</option><option value="essay">Реферат, прочее</option></select></div>
+    </div>
+    <p class="hint">Для мастера заполните студента и группу: структура, титульный лист и контрольные вопросы подберутся по виду работы и дисциплине. Ответы без ключей сохранятся как значения по умолчанию.</p>
+    <div class="row">
+      <div><label for="new-subject">Дисциплина</label><input id="new-subject" placeholder="ИТиВП, МБП или своя"></div>
+      <div><label for="new-student">Студент (ФИО или инициалы)</label><input id="new-student"></div>
+      <div><label for="new-teacher">Проверяющий</label><input id="new-teacher"></div>
+      <div><label for="new-group">Группа</label><input id="new-group"></div>
+      <div><label for="new-variant">Вариант</label><input id="new-variant"></div>
+      <div><label for="new-list">Номер в списке</label><input id="new-list"></div>
+      <div><label for="new-number">Номер работы</label><input id="new-number"></div>
     </div>
     <div class="buttons"><button data-action="init">Создать</button></div>
   </section>
@@ -123,7 +133,7 @@ function showDownloads(state) {
 
 function payload(action) {
   const body = { action, project: $("project").value, code: $("code").value.trim() };
-  if (action === "init") Object.assign(body, { name: $("new-name").value.trim(), title: $("new-title").value.trim(), type: $("new-type").value });
+  if (action === "init") Object.assign(body, { name: $("new-name").value.trim(), title: $("new-title").value.trim(), type: $("new-type").value, subject: $("new-subject").value.trim(), student: $("new-student").value.trim(), teacher: $("new-teacher").value.trim(), group: $("new-group").value.trim(), variant: $("new-variant").value.trim(), list_number: $("new-list").value.trim(), work_number: $("new-number").value.trim() });
   if (action === "use") body.provider = $("provider").value;
   if (action === "profile") Object.assign(body, { student: $("p-student").value, supervisor: $("p-supervisor").value, faculty: $("p-faculty").value, department: $("p-department").value });
   return body;

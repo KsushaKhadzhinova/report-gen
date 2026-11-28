@@ -4,7 +4,9 @@ import re
 from dataclasses import dataclass
 
 from reportgen.domain import enterprise_standard as standard
+from reportgen.domain import language_rules as language
 from reportgen.domain.blocks import Block, Kind
+from reportgen.domain.work_types import LEVEL_B, LEVEL_C, WORK_TYPES
 
 FIRST_PERSON_RE = re.compile(r"(?<![а-яё])(я|мы|наш\w*|мой|моя)(?![а-яё])", re.IGNORECASE)
 PLACEHOLDER_RE = re.compile(r"TODO|\[нет файла|\[УТОЧНИТЬ|\?\?|lorem ipsum", re.IGNORECASE)
@@ -53,8 +55,16 @@ def _is_referenced(body: str, noun_stem: str, number: str) -> bool:
     return re.search(rf"{noun_stem}\w*\s+{re.escape(number.lower())}", body) is not None
 
 
-def _check_heading(block: Block, previous_level: int) -> list[Issue]:
+def _capitals_forbidden(meta: dict | None) -> bool:
+    """Прописные заголовки допустимы только в курсовом и дипломном проектах (уровень C)."""
+    work = WORK_TYPES.get((meta or {}).get("work_type", ""))
+    return work is not None and LEVEL_C not in work.levels
+
+
+def _check_heading(block: Block, previous_level: int, meta: dict | None = None) -> list[Issue]:
     issues = []
+    if _capitals_forbidden(meta) and language.is_all_capitals(block.text):
+        issues.append(_error(block.source, f"Заголовок «{block.text}» набран прописными: заголовки и содержание пишутся строчными"))
     if previous_level and block.level > previous_level + 1:
         issues.append(_error(block.source, f"Пропущен уровень заголовка перед «{block.text}»"))
     if block.level == 1 and block.numbered and not block.appendix and block.text.upper() in standard.UNNUMBERED_HEADINGS:
@@ -62,9 +72,30 @@ def _check_heading(block: Block, previous_level: int) -> list[Issue]:
     return issues
 
 
-def _check_paragraph(block: Block) -> list[Issue]:
+def _check_language(block: Block, text: str, meta: dict) -> list[Issue]:
+    """Языковые правила: стоп-слова, порядковые числительные, латиница."""
     issues = []
-    if FIRST_PERSON_RE.search(block.text):
+    pronouns = language.find_forbidden_pronouns(text)
+    if pronouns:
+        issues.append(_error(block.source, f"Запрещены «я», «мы», «вы» и производные ({', '.join(pronouns)}): {_excerpt(text)}"))
+    past = language.find_past_be(text)
+    if past:
+        issues.append(_error(block.source, f"Запрещены «был», «была», «были», «было» ({', '.join(past)}): {_excerpt(text)}"))
+    if meta.get("ordinal_style", "words") == "words":
+        ordinals = language.find_digit_ordinals(text)
+        if ordinals:
+            issues.append(_warning(block.source, f"Порядковые числительные пишутся словами ({', '.join(ordinals)}): {_excerpt(text)}"))
+    latin = language.find_latin_words(text)
+    if latin:
+        issues.append(_warning(block.source, f"Латиница в тексте ({', '.join(latin[:5])}): замените русскими словами или оформите как код: {_excerpt(text)}"))
+    return issues
+
+
+def _check_paragraph(block: Block, meta: dict | None = None) -> list[Issue]:
+    issues = []
+    if meta is not None and meta.get("language", "ru") == "ru":
+        issues += _check_language(block, block.text, meta)
+    elif meta is None and FIRST_PERSON_RE.search(block.text):
         issues.append(_warning(block.source, f"Личные местоимения: {_excerpt(block.text)}"))
     if "  " in block.text or "---" in block.text:
         issues.append(_warning(block.source, f"Двойной пробел или «---»: {_excerpt(block.text)}"))
@@ -167,7 +198,30 @@ def _check_document(blocks: list[Block]) -> list[Issue]:
     return issues + _check_references(blocks, sections) + _check_appendices(blocks)
 
 
-def check_blocks(blocks: list[Block]) -> list[Issue]:
+def _check_list(block: Block, meta: dict | None) -> list[Issue]:
+    if meta is None or meta.get("language", "ru") != "ru":
+        return []
+    return [issue for item in block.items for issue in _check_language(block, item, meta)]
+
+
+def _check_report_rules(blocks: list[Block], meta: dict | None) -> list[Issue]:
+    """Правила уровня B для практических и лабораторных: цель работы нумеруется, «Заключение» вместо «Выводы»."""
+    work = WORK_TYPES.get((meta or {}).get("work_type", ""))
+    if work is None or LEVEL_B not in work.levels:
+        return []
+    issues = []
+    for block in blocks:
+        if block.kind is not Kind.HEADING or block.level != 1:
+            continue
+        title = block.text.strip().lower()
+        if title == "выводы":
+            issues.append(_error(block.source, "Раздел называется «Заключение», а не «Выводы»"))
+        if title == "цель работы" and not block.numbered:
+            issues.append(_error(block.source, "Цель работы нумеруется («1 Цель работы»)"))
+    return issues
+
+
+def check_blocks(blocks: list[Block], meta: dict | None = None) -> list[Issue]:
     if not blocks:
         return [_error("документ", "В работе нет разделов: сначала выполните write или добавьте файлы в content/")]
     body = _body_text(blocks)
@@ -175,12 +229,14 @@ def check_blocks(blocks: list[Block]) -> list[Issue]:
     previous_level = 0
     for block in blocks:
         if block.kind is Kind.HEADING:
-            issues += _check_heading(block, previous_level)
+            issues += _check_heading(block, previous_level, meta)
             previous_level = block.level
         elif block.kind is Kind.PARAGRAPH:
-            issues += _check_paragraph(block)
+            issues += _check_paragraph(block, meta)
+        elif block.kind is Kind.LIST:
+            issues += _check_list(block, meta)
         elif block.kind is Kind.FIGURE:
             issues += _check_figure(block, body)
         elif block.kind is Kind.TABLE:
             issues += _check_table(block, body)
-    return issues + _check_document(blocks)
+    return issues + _check_report_rules(blocks, meta) + _check_document(blocks)

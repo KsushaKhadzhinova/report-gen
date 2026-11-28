@@ -63,13 +63,26 @@ def _heading(doc, block: Block, flow: _Flow, first: bool) -> None:
         flow.page_break = True      # разделы (ЦЕЛЬ РАБОТЫ, ХОД РАБОТЫ, ВЫВОДЫ) начинаются с новой страницы, подпункты нет
     paragraph = doc.add_paragraph(style=f"Heading {block.level}")
     label = f"{block.number} " if block.number else ""
-    paragraph.add_run(f"{label}{block.text}").bold = True
-    if block.level == 1 and (block.appendix or not block.numbered) and strict.heading_centered(block.text):
+    title = f"Приложение {block.number} (обязательное) {block.text}" if block.appendix else f"{label}{block.text}"
+    paragraph.add_run(title).bold = True
+    if block.level == 1 and (block.appendix or (not block.numbered and strict.heading_centered(block.text))):
         paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     else:
         paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
         paragraph.paragraph_format.first_line_indent = Cm(standard.PARAGRAPH_INDENT_CM)
     flow.place(paragraph, own_gap=not first)
+
+
+def _code(doc, block: Block) -> None:
+    """Листинг без пустого абзаца после него: отступ задаётся интервалом после последней строки."""
+    if block.caption:
+        caption = doc.add_paragraph()
+        caption.paragraph_format.keep_with_next = True
+        caption.add_run(standard.listing_caption(block.number, block.caption))
+    last = None
+    for line in block.text.splitlines() or [""]:
+        last = doc.add_paragraph(line, style=standard.LISTING_STYLE)
+    last.paragraph_format.space_after = Pt(standard.LINE_SPACING_PT)
 
 
 def _body(doc, text: str, flow: _Flow):
@@ -261,4 +274,4 @@ class StrictDocxRenderer:
         elif block.kind is Kind.TABLE:
             _table(doc, block, flow)
         elif block.kind is Kind.CODE:
-            base._code(doc, block)
+            _code(doc, block)

@@ -72,6 +72,24 @@ def key_status() -> list[dict]:
     ]
 
 
+WIZARD_FIELDS = {
+    "subject": "--subject", "teacher": "--teacher", "student": "--student", "group": "--group", "variant": "--variant",
+    "list_number": "--list-number", "work_number": "--work-number",
+}
+WORK_TYPES_ALLOWED = {"lab", "practical", "coursework", "thesis", "essay"}
+
+
+def wizard_arguments(target: Path, request: dict) -> list[str]:
+    """Форма «Новая работа» с ответами мастера: те же флаги, что у команды new, без вопросов."""
+    kind = request.get("type") if request.get("type") in WORK_TYPES_ALLOWED else "coursework"
+    argv = ["new", str(target), "--yes", "--work-type", kind, "--topic", str(request.get("title", ""))[:200]]
+    for key, flag in WIZARD_FIELDS.items():
+        value = str(request.get(key, "")).strip()[:120]
+        if value:
+            argv += [flag, value]
+    return argv
+
+
 def build_arguments(request: dict) -> list[str] | None:
     """Строит аргументы CLI только для разрешённых действий; произвольные команды отсюда не выполняются."""
     action = request.get("action")
@@ -82,6 +100,8 @@ def build_arguments(request: dict) -> list[str] | None:
         target = safe_project(request.get("name", ""))
         if target is None:
             return None
+        if request.get("student") and request.get("group"):
+            return wizard_arguments(target, request)
         kind = "lab" if request.get("type") == "lab" else "coursework"
         title = str(request.get("title", ""))[:200]
         return ["init", str(target), "--type", kind, "--title", title]

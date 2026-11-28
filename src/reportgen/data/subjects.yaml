@@ -1,0 +1,38 @@
+# Таблица дисциплин: структура отчёта зависит от дисциплины и вида работы.
+# Чтобы добавить дисциплину, скопируйте блок и поменяйте поля. Свой файл: workspace/subjects.yaml
+# (записи с тем же id заменяют встроенные, новые добавляются).
+#
+# templates: вид работы -> имя файла структуры (src/reportgen/data/<имя>.yaml или workspace/structures/<имя>.yaml)
+# parity_notes: чётный или нечётный номер по списку -> что меняется в задании (попадает в сведения для модели)
+# control_total: сколько вопросов в списке контрольных вопросов (для правила n-1, n, n+1 по кругу)
+defaults:
+  templates:
+    lab: lab_report
+    practical: practical_report
+    coursework: coursework
+    thesis: thesis
+    essay: essay
+  control_total: 30
+
+subjects:
+  - id: itivp
+    title: Интернет-технологии и веб-программирование
+    aliases: [ИТиВП, интернет-технологии, веб-программирование]
+    templates:
+      practical: itivp_practical
+      lab: itivp_practical
+    parity_notes:
+      even: "чётный номер: журнал запросов пишется в таблицу базы данных; при сбое записи показывается страница 500"
+      odd: "нечётный номер: журнал запросов пишется в файл; при сбое записи показывается страница 500"
+
+  - id: mbp
+    title: Моделирование бизнес-процессов
+    aliases: [МБП, бизнес-процессы]
+    templates:
+      lab: mbp_lab
+      practical: mbp_lab
+    control_total: 10
+
+  - id: generic
+    title: Другая дисциплина
+    aliases: []

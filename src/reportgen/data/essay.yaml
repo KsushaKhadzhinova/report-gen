@@ -1,0 +1,32 @@
+name: Реферат
+sections:
+  - id: 01_intro
+    rules: introduction
+    title: Введение
+    level: 1
+    numbered: false
+    words: 200
+    guide: "Актуальность темы, цель и план реферата."
+  - id: 02_main1
+    title: Основные понятия
+    level: 1
+    words: 500
+    guide: "Определения и классификация по теме."
+  - id: 03_main2
+    title: Современное состояние вопроса
+    level: 1
+    words: 600
+    guide: "Обзор подходов и результатов; факты только из переданных сведений."
+  - id: 04_conclusion
+    rules: conclusion
+    title: Заключение
+    level: 1
+    numbered: false
+    words: 200
+    guide: "Краткие итоги по цели реферата."
+  - id: 05_references
+    title: Список использованных источников
+    level: 1
+    numbered: false
+    words: 0
+    kind: references
