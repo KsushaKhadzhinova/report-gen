@@ -101,6 +101,13 @@ def _is_empty_paragraph(paragraph) -> bool:
     return not any(marker in xml for marker in ("w:drawing", "w:br ", "w:fldChar", "w:sectPr", "w:pict", "w:object"))
 
 
+def _is_question(paragraph) -> bool:
+    """Контрольный вопрос: жирный абзац с вопросительным знаком в конце, он выравнивается по левому краю без отступа."""
+    text = paragraph.text.strip()
+    numbered = re.match(r"^\d+\.\s", text) is not None
+    return (text.endswith("?") or numbered) and bool(paragraph.runs) and all(run.bold for run in paragraph.runs if run.text.strip())
+
+
 def _is_body(paragraph) -> bool:
     long_enough = len(paragraph.text) >= MIN_BODY_PARAGRAPH_CHARS
     centered = _alignment(paragraph) == WD_ALIGN_PARAGRAPH.CENTER
@@ -113,6 +120,7 @@ def _is_body(paragraph) -> bool:
         and not contents_entry
         and not _is_caption(paragraph)
         and not _is_listing(paragraph)
+        and not _is_question(paragraph)
     )
 
 
@@ -187,6 +195,7 @@ def _citation_issues(document, name: str) -> list[Issue]:
 def _margin_issues(document, name: str) -> list[Issue]:
     section = document.sections[0]
     expected = {
+        "расстояние номера страницы до нижнего края листа": (section.footer_distance, standard.FOOTER_DISTANCE_MM),
         "левое поле": (section.left_margin, standard.MARGIN_LEFT_MM),
         "правое поле": (section.right_margin, standard.MARGIN_RIGHT_MM),
         "верхнее поле": (section.top_margin, standard.MARGIN_TOP_MM),
@@ -316,6 +325,7 @@ class DocxFormatService:
             section.right_margin = Mm(standard.MARGIN_RIGHT_MM)
             section.top_margin = Mm(standard.MARGIN_TOP_MM)
             section.bottom_margin = Mm(standard.MARGIN_BOTTOM_MM)
+            section.footer_distance = Mm(standard.FOOTER_DISTANCE_MM)
 
     @staticmethod
     def _fix_normal_style(document) -> None:

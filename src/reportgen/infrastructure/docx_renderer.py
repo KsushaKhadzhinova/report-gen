@@ -15,7 +15,7 @@ from PIL import Image
 from reportgen.domain import enterprise_standard as standard
 from reportgen.domain.blocks import Block, Kind
 from reportgen.domain.title_page import CENTER, FIELD, SIGNATURE, build_title_page
-from reportgen.infrastructure.docx_typography import normalize_document
+from reportgen.infrastructure.docx_normalize import normalize_document
 from reportgen.infrastructure.safe_paths import resolve_inside
 
 INLINE_RE = re.compile(r"(`[^`]+`|\*[^*]+\*)")
@@ -76,6 +76,7 @@ def _configure_page(doc: Document) -> None:
     section.right_margin = Mm(standard.MARGIN_RIGHT_MM)
     section.top_margin = Mm(standard.MARGIN_TOP_MM)
     section.bottom_margin = Mm(standard.MARGIN_BOTTOM_MM)
+    section.footer_distance = Mm(standard.FOOTER_DISTANCE_MM)
 
 
 def _field(paragraph, instruction: str) -> None:

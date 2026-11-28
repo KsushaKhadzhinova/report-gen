@@ -16,7 +16,7 @@ from reportgen.domain import strict_layout as strict
 from reportgen.domain.blocks import Block, Kind
 from reportgen.domain.title_page import BOTTOM, CENTER, FIELD, SIGNATURE, build_title_page
 from reportgen.infrastructure import docx_renderer as base
-from reportgen.infrastructure.docx_typography import normalize_document
+from reportgen.infrastructure.docx_normalize import normalize_document
 from reportgen.infrastructure.safe_paths import resolve_inside
 
 GAP_PT = float(standard.LINE_SPACING_PT)

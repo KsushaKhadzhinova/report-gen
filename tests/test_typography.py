@@ -9,8 +9,8 @@ from reportgen.domain.blocks import Block, Kind
 from reportgen.domain.lint_rules import check_blocks
 from reportgen.domain.title_page import BLANK, BOTTOM, SIGNATURE, build_title_page
 from reportgen.infrastructure.docx_format import DocxFormatService
+from reportgen.infrastructure.docx_normalize import normalize_document
 from reportgen.infrastructure.docx_objects import count_wrong_italics
-from reportgen.infrastructure.docx_typography import normalize_document
 from reportgen.infrastructure.page_fill import pdf_fill_issues
 from reportgen.interface import cli
 

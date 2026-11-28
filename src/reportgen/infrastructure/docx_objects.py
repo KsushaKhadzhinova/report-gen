@@ -26,6 +26,8 @@ from reportgen.domain.object_sentences import (
     table_reference_sentence,
 )
 from reportgen.domain.sources import vak_entries
+from reportgen.infrastructure.docx_practice import apply_practice_layout
+from reportgen.infrastructure.docx_typography import fix_hyperlink_look, fix_quotes_and_reference_spaces
 
 BLANK_LINE = Pt(standard.LINE_SPACING_PT)
 TABLE_FONT_PT = 12
@@ -93,13 +95,13 @@ def fix_title_date(document) -> int:
     return fixed
 
 
-def fix_section_headings(document) -> int:
-    """Заголовки разделов набираются прописными буквами и в тексте, и в содержании."""
+def fix_section_headings(document, uppercase_text: bool = True) -> int:
+    """Заголовки разделов набираются прописными буквами и в тексте, и в содержании (без uppercase_text только оформлением)."""
     fixed = 0
     for paragraph in document.paragraphs:
         if paragraph.style.name != "Heading 1" or not paragraph.text.strip():
             continue
-        if paragraph.text != paragraph.text.upper():
+        if uppercase_text and paragraph.text != paragraph.text.upper():
             _set_text(paragraph, paragraph.text.upper())
             fixed += 1
     return fixed
@@ -830,7 +832,7 @@ def fix_all_objects(document, options: FixOptions = FixOptions()) -> int:
     return (
         fix_title_date(document)
         + remove_filler_paragraphs(document)
-        + fix_section_headings(document)
+        + fix_section_headings(document, uppercase_text=not options.practice)
         + fix_subsection_spacing(document)
         + fix_text_around_objects(document, options)
         + fix_objects(document)
@@ -839,4 +841,7 @@ def fix_all_objects(document, options: FixOptions = FixOptions()) -> int:
         + fix_numbered_lists(document)
         + fix_italics(document)
         + fix_body_indents(document)
+        + fix_quotes_and_reference_spaces(document)
+        + fix_hyperlink_look(document)
+        + (apply_practice_layout(document) if options.practice else 0)
     )

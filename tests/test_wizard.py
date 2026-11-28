@@ -340,8 +340,8 @@ def test_lint_levels_differ_by_work_type():
 
 def test_lint_goal_must_be_numbered_in_reports():
     doc = blocks(("h", "Цель работы", False), ("p", "Текст.", None))
-    assert "нумеруется" in messages(check_blocks(doc, {"work_type": "practical", "language": "ru"}))
-    assert "нумеруется" not in messages(check_blocks(doc, {"work_type": "coursework", "language": "ru"}))
+    assert "нумеруется («" in messages(check_blocks(doc, {"work_type": "practical", "language": "ru"}))
+    assert "нумеруется («" not in messages(check_blocks(doc, {"work_type": "coursework", "language": "ru"}))
 
 
 def test_project_lint_flags_empty_paragraphs_in_source(tmp_path):

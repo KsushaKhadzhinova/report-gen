@@ -29,6 +29,7 @@ from reportgen.infrastructure.latex_compiler import LatexError, XelatexCompiler
 from reportgen.infrastructure.llm_client import LLMError, OpenAICompatibleModel
 from reportgen.infrastructure.outline_reader import read_outline
 from reportgen.infrastructure.page_fill import pdf_fill_issues
+from reportgen.infrastructure.pdf_audit import page_fill_issues
 from reportgen.infrastructure.profile_vault import EXPORT_FILE, LocalProfileStore, export_encrypted, import_encrypted
 from reportgen.infrastructure.prompt_library import load_prompt_catalog
 from reportgen.infrastructure.readers import DocumentProseSource, read_paragraphs
@@ -333,7 +334,7 @@ def cmd_from_sample(args) -> int:
 
 def cmd_lint(args) -> int:
     if args.pdf:
-        issues = pdf_fill_issues(Path(args.pdf))
+        issues = page_fill_issues(Path(args.pdf)) + pdf_fill_issues(Path(args.pdf))
     elif args.docx:
         issues = DocxFormatService().audit(Path(args.docx))
     else:
@@ -394,7 +395,7 @@ def cmd_fix(args) -> int:
         source,
         output,
         remarks,
-        FixOptions(tuple(args.drop_source), args.citation_offset, tuple(args.drop_citation), _read_notes(args.notes)),
+        FixOptions(tuple(args.drop_source), args.citation_offset, tuple(args.drop_citation), args.practice, _read_notes(args.notes)),
     )
     if result.review:
         output.with_suffix(".review.md").write_text(result.review, encoding="utf-8")
@@ -518,7 +519,7 @@ def build_parser() -> argparse.ArgumentParser:
     lint = add("lint", cmd_lint, "Проверить соответствие СТП")
     lint.add_argument("project", nargs="?")
     lint.add_argument("--docx")
-    lint.add_argument("--pdf", help="проверить заполнение страниц в готовом PDF")
+    lint.add_argument("--pdf", help="проверить заполнение страниц готового PDF: не менее 11 строк текста")
     questions = add("questions", cmd_questions, "Вопросы автору по меткам [УТОЧНИТЬ]")
     questions.add_argument("project")
     overlap = add("overlap", cmd_overlap, "Найти совпадения с эталонными работами")
@@ -533,6 +534,7 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--citation-offset", type=int, default=0, help="на сколько номера ссылок в тексте больше позиции записи в списке (если часть списка отсутствует)")
     fix.add_argument("--drop-citation", type=int, action="append", default=[], help="номер ссылки, которую нужно убрать из текста (можно несколько раз)")
     fix.add_argument("--reference")
+    fix.add_argument("--practice", action="store_true", help="оформление отчёта по практическому занятию: разделы с новой страницы, содержание, пункты через тире, листинги в приложения, рамки у скриншотов")
     fix.add_argument("--notes", action="append", default=[], help="JSON с абзацами, которые ставятся после таблиц и рисунков (можно несколько раз)")
     notes = add("notes", cmd_notes, "Выгрузить таблицы и рисунки, после которых нужен абзац текста")
     notes.add_argument("file")
