@@ -63,6 +63,11 @@ def _capitals_forbidden(meta: dict | None) -> bool:
 
 def _check_heading(block: Block, previous_level: int, meta: dict | None = None) -> list[Issue]:
     issues = []
+    if meta is not None and meta.get("work_type"):
+        for _found, message in language.find_typography(block.text):
+            issues.append(_error(block.source, f"{message} в заголовке «{block.text}»"))
+        if len(f"{block.number} {block.text}".strip()) > language.TOC_LINE_CHARS:
+            issues.append(_error(block.source, f"Заголовок «{block.text}» не помещается в содержании в одну строку (не больше {language.TOC_LINE_CHARS} знаков): сократите"))
     if _capitals_forbidden(meta) and language.is_all_capitals(block.text):
         issues.append(_error(block.source, f"Заголовок «{block.text}» набран прописными: заголовки и содержание пишутся строчными"))
     if previous_level and block.level > previous_level + 1:
@@ -85,6 +90,8 @@ def _check_language(block: Block, text: str, meta: dict) -> list[Issue]:
         ordinals = language.find_digit_ordinals(text)
         if ordinals:
             issues.append(_warning(block.source, f"Порядковые числительные пишутся словами ({', '.join(ordinals)}): {_excerpt(text)}"))
+    for _found, message in language.find_typography(text):
+        issues.append(_error(block.source, f"{message}: {_excerpt(text)}"))
     latin = language.find_latin_words(text)
     if latin:
         issues.append(_warning(block.source, f"Латиница в тексте ({', '.join(latin[:5])}): замените русскими словами или оформите как код: {_excerpt(text)}"))
@@ -105,7 +112,7 @@ def _check_paragraph(block: Block, meta: dict | None = None) -> list[Issue]:
         issues.append(_warning(block.source, f"Перед числом с единицей не ставят «в»: {_excerpt(block.text)}"))
     if PERIOD_BEFORE_CITATION_RE.search(block.text):
         issues.append(_warning(block.source, f"Точку ставят после скобки со ссылкой: {_excerpt(block.text)}"))
-    if LONG_DASH in block.text:
+    if LONG_DASH in block.text and meta is None:
         issues.append(_warning(block.source, f"Длинное тире «—», в тексте используется короткое «–»: {_excerpt(block.text)}"))
     return issues
 
@@ -221,6 +228,17 @@ def _check_report_rules(blocks: list[Block], meta: dict | None) -> list[Issue]:
     return issues
 
 
+def _check_heading_gaps(blocks: list[Block], meta: dict | None) -> list[Issue]:
+    """Между заголовком раздела и первым подразделом нужен абзац текста."""
+    if not (meta or {}).get("work_type"):
+        return []
+    return [
+        _error(current.source, f"Между заголовком «{current.text}» и подзаголовком «{following.text}» нет абзаца текста")
+        for current, following in zip(blocks, blocks[1:], strict=False)
+        if current.kind is Kind.HEADING and following.kind is Kind.HEADING and following.level > current.level
+    ]
+
+
 def check_blocks(blocks: list[Block], meta: dict | None = None) -> list[Issue]:
     if not blocks:
         return [_error("документ", "В работе нет разделов: сначала выполните write или добавьте файлы в content/")]
@@ -239,4 +257,4 @@ def check_blocks(blocks: list[Block], meta: dict | None = None) -> list[Issue]:
             issues += _check_figure(block, body)
         elif block.kind is Kind.TABLE:
             issues += _check_table(block, body)
-    return issues + _check_report_rules(blocks, meta) + _check_document(blocks)
+    return issues + _check_report_rules(blocks, meta) + _check_heading_gaps(blocks, meta) + _check_document(blocks)

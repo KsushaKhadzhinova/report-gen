@@ -59,6 +59,33 @@ def _breaks_word_rules(paragraph) -> bool:
     return bool(language.find_forbidden_pronouns(paragraph.text) or language.find_past_be(paragraph.text))
 
 
+def _count_typography(document) -> int:
+    from docx.oxml.ns import qn as _qn
+
+    parents = [document.element.body] + [part._element for s in document.sections for part in (s.header, s.footer)]
+    count = 0
+    for parent in parents:
+        count += sum(any(char in (t.text or "") for char, _ in language.TYPOGRAPHY) for t in parent.iter(_qn("w:t")))
+        count += sum(br.get(_qn("w:type")) in (None, "textWrapping") for br in parent.iter(_qn("w:br")))
+    return count
+
+
+def _count_forced_page_breaks(document) -> int:
+    """Разрывы страницы после первого заголовка; перед приложением разрыв допустим."""
+    from docx.oxml.ns import qn as _qn
+
+    paragraphs = list(document.paragraphs)
+    start = next((i for i, p in enumerate(paragraphs) if _is_heading(p) and p.text.strip()), len(paragraphs))
+    count = 0
+    for index in range(start + 1, len(paragraphs)):
+        paragraph = paragraphs[index]
+        forced = paragraph.paragraph_format.page_break_before or any(br.get(_qn("w:type")) == "page" for br in paragraph._p.iter(_qn("w:br")))
+        following = paragraphs[index + 1].text.strip().lower() if index + 1 < len(paragraphs) else paragraph.text.strip().lower()
+        if forced and not (paragraph.text.strip().lower().startswith("приложение") or following.startswith("приложение")):
+            count += 1
+    return count
+
+
 def _count_empty_after_title(document) -> int:
     """Пустые абзацы ищутся после первого заголовка: на титульном листе пустые строки задают расположение блоков."""
     paragraphs = list(document.paragraphs)
@@ -217,6 +244,8 @@ class DocxFormatService:
             "фрагментов, где курсив не совпадает с латиницей": count_wrong_italics(document),
         }
         counts["абзацев с «я», «мы», «вы» или «был», «была», «были», «было»"] = sum(_breaks_word_rules(p) for p in body)
+        counts["мест с неразрывным пробелом, длинным тире, «ё» или ручным разрывом строки"] = _count_typography(document)
+        counts["принудительных разрывов страницы после титульного листа (страницы должны быть заполнены)"] = _count_forced_page_breaks(document)
         counts["пустых абзацев после титульного листа"] = _count_empty_after_title(document)
         counts["заголовков с неверным выравниванием"] = sum(_heading_alignment_is_wrong(p) for p in document.paragraphs if _is_heading(p))
         counts["подписей таблиц не по левому краю"] = sum(

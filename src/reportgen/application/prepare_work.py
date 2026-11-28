@@ -45,6 +45,8 @@ def build_meta(request: ReportRequest, subject: Subject) -> dict:
     }
     if work.strict_layout:
         meta["layout"] = "strict"
+    if request.student_female:
+        meta["student_label"] = "Выполнила:"
     if request.control_questions:
         meta["control_questions"] = request.control_questions
     return meta

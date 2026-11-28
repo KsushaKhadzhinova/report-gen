@@ -28,6 +28,7 @@ from reportgen.infrastructure.file_stores import FileStyleStore
 from reportgen.infrastructure.latex_compiler import LatexError, XelatexCompiler
 from reportgen.infrastructure.llm_client import LLMError, OpenAICompatibleModel
 from reportgen.infrastructure.outline_reader import read_outline
+from reportgen.infrastructure.page_fill import pdf_fill_issues
 from reportgen.infrastructure.profile_vault import EXPORT_FILE, LocalProfileStore, export_encrypted, import_encrypted
 from reportgen.infrastructure.prompt_library import load_prompt_catalog
 from reportgen.infrastructure.readers import DocumentProseSource, read_paragraphs
@@ -204,7 +205,7 @@ WIZARD_FLAGS = {
     "list_number": "list_number", "controls": "controls", "questions": "control_questions", "questions_total": "control_total",
     "work_number": "work_number", "topic": "topic", "repo": "repo_link", "repo_url": "repo_url", "repo_branch": "repo_branch",
     "language": "language", "screenshots": "screenshots", "appendices": "appendices", "listings": "listings", "year": "year",
-    "city": "city", "faculty": "faculty", "department": "department", "formats": "formats", "ordinals": "ordinal_style",
+    "female": "student_female", "city": "city", "faculty": "faculty", "department": "department", "formats": "formats", "ordinals": "ordinal_style",
 }
 
 
@@ -331,7 +332,9 @@ def cmd_from_sample(args) -> int:
 
 
 def cmd_lint(args) -> int:
-    if args.docx:
+    if args.pdf:
+        issues = pdf_fill_issues(Path(args.pdf))
+    elif args.docx:
         issues = DocxFormatService().audit(Path(args.docx))
     else:
         issues = lint_report(FileProjectRepository(Path(args.project)))
@@ -434,6 +437,7 @@ def _add_wizard_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--teacher", help="проверяющий: ФИО или инициалы")
     parser.add_argument("--student", help="студент: ФИО или инициалы (в документ попадают инициалы)")
     parser.add_argument("--group")
+    parser.add_argument("--female", action=toggle, default=None, help="подпись «Выполнила»")
     parser.add_argument("--variant", help="номер варианта как на титульном листе")
     parser.add_argument("--list-number", dest="list_number", type=int, help="номер студента в списке группы")
     parser.add_argument("--controls", action=toggle, default=None, help="ответы на контрольные вопросы")
@@ -514,6 +518,7 @@ def build_parser() -> argparse.ArgumentParser:
     lint = add("lint", cmd_lint, "Проверить соответствие СТП")
     lint.add_argument("project", nargs="?")
     lint.add_argument("--docx")
+    lint.add_argument("--pdf", help="проверить заполнение страниц в готовом PDF")
     questions = add("questions", cmd_questions, "Вопросы автору по меткам [УТОЧНИТЬ]")
     questions.add_argument("project")
     overlap = add("overlap", cmd_overlap, "Найти совпадения с эталонными работами")

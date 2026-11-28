@@ -10,11 +10,34 @@ ORDINAL_DIGITS_RE = re.compile(rf"(?<![\w.])\d{{1,3}}-(?:й|я|е|ю|го|му|�
 LATIN_WORD_RE = re.compile(r"(?<![\w`/.\-])[A-Za-z]{4,}(?![\w`/\-])(?!\.\w)")
 CODE_SPAN_RE = re.compile(r"`[^`]*`|\{[^}]*\}|https?://\S+|\[[^\]]*\]\([^)]*\)")
 
+TOC_LINE_CHARS = 58
+TYPOGRAPHY = (
+    ("\u00a0", "Неразрывный пробел: нужен обычный пробел"),
+    ("\u2014", "Длинное тире «—»: нужно короткое «–»"),
+    ("\u0451", "Буква «ё»: везде пишется «е»"),
+    ("\u0401", "Буква «Ё»: везде пишется «Е»"),
+    ("\u000b", "Ручной разрыв строки: нужен конец абзаца"),
+)
+
 LATIN_ALLOWED = {
     "node", "express", "postgresql", "sequelize", "postman", "swagger", "github", "visual", "studio", "code", "http", "https", "json",
     "html", "javascript", "typescript", "react", "docker", "linux", "windows", "microsoft", "word", "git", "sqlite", "mysql", "redis",
     "openapi", "bpmn", "uml", "python", "java", "yaml", "markdown", "latex",
 }
+
+
+REPLACEMENTS = {"\u00a0": " ", "\u2014": "\u2013", "\u0451": "\u0435", "\u0401": "\u0415"}
+
+
+def normalize_typography(text: str) -> str:
+    """Обычные пробелы, короткое тире, «е» вместо «ё»."""
+    for old, new in REPLACEMENTS.items():
+        text = text.replace(old, new)
+    return text
+
+
+def find_typography(text: str) -> list[tuple[str, str]]:
+    return [(char, message) for char, message in TYPOGRAPHY if char in text]
 
 
 def strip_code(text: str) -> str:

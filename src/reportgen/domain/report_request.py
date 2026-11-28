@@ -93,6 +93,7 @@ class ReportRequest:
     department: str = ""
     formats: list[str] = field(default_factory=lambda: ["docx"])
     ordinal_style: str = "words"
+    student_female: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)

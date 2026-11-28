@@ -15,6 +15,7 @@ from PIL import Image
 from reportgen.domain import enterprise_standard as standard
 from reportgen.domain.blocks import Block, Kind
 from reportgen.domain.title_page import CENTER, FIELD, SIGNATURE, build_title_page
+from reportgen.infrastructure.docx_typography import normalize_document
 from reportgen.infrastructure.safe_paths import resolve_inside
 
 INLINE_RE = re.compile(r"(`[^`]+`|\*[^*]+\*)")
@@ -282,6 +283,7 @@ class DocxRenderer:
             self._render_block(doc, block, base_dir)
         _request_field_update(doc)
         output.parent.mkdir(parents=True, exist_ok=True)
+        normalize_document(doc, meta)
         doc.save(output)
         return output
 

@@ -16,6 +16,7 @@ from reportgen.domain import strict_layout as strict
 from reportgen.domain.blocks import Block, Kind
 from reportgen.domain.title_page import BOTTOM, CENTER, FIELD, SIGNATURE, build_title_page
 from reportgen.infrastructure import docx_renderer as base
+from reportgen.infrastructure.docx_typography import normalize_document
 from reportgen.infrastructure.safe_paths import resolve_inside
 
 GAP_PT = float(standard.LINE_SPACING_PT)
@@ -60,7 +61,7 @@ def _anchor_paragraph(doc, flow: _Flow) -> None:
 
 def _heading(doc, block: Block, flow: _Flow, first: bool) -> None:
     if block.level == 1:
-        flow.page_break = True      # разделы (ЦЕЛЬ РАБОТЫ, ХОД РАБОТЫ, ВЫВОДЫ) начинаются с новой страницы, подпункты нет
+        flow.page_break = block.appendix   # страницы заполнены: новая страница только у приложений, разделы идут подряд
     paragraph = doc.add_paragraph(style=f"Heading {block.level}")
     label = f"{block.number} " if block.number else ""
     title = f"Приложение {block.number} (обязательное) {block.text}" if block.appendix else f"{label}{block.text}"
@@ -257,6 +258,7 @@ class StrictDocxRenderer:
             first = False
         base._request_field_update(doc)
         output.parent.mkdir(parents=True, exist_ok=True)
+        normalize_document(doc, meta)
         doc.save(output)
         return output
 

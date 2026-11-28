@@ -138,6 +138,7 @@ def test_wizard_interactive_asks_everything_and_confirms_initials_and_questions(
             "Гончаревич А. Л.",  # проверяющий
             FULL_NAME,  # студент
             "",  # подтверждение инициалов (по умолчанию да)
+            "",  # подпись «Выполнил»
             "320604",  # группа
             "113",  # вариант
             "26",  # номер в списке
@@ -157,7 +158,7 @@ def test_wizard_interactive_asks_everything_and_confirms_initials_and_questions(
 
 
 def test_wizard_manual_questions_when_auto_rule_is_declined():
-    prompter, _ = scripted(["1", "2", "1", "Тема", "Русак Т. В.", "А. Б. Иванова", "г", "1", "5", "", "", "н", "5-7", "н"])
+    prompter, _ = scripted(["1", "2", "1", "Тема", "Русак Т. В.", "А. Б. Иванова", "", "г", "1", "5", "", "", "н", "5-7", "н"])
     wizard = ReportWizard(SubjectCatalog.load(), prompter, lambda work: {})
     request = wizard.collect({}, True)
     assert request.work_type == "lab" and request.subject == "mbp"

@@ -13,7 +13,8 @@ sections:
   - id: 01_analysis
     title: АНАЛИЗ ПРЕДМЕТНОЙ ОБЛАСТИ
     level: 1
-    words: 0
+    words: 60
+    guide: "Вводный абзац раздела: что рассматривается в подразделах и в каком порядке."
   - id: 01_01_domain
     rules: analysis
     title: Описание предметной области
@@ -40,7 +41,8 @@ sections:
   - id: 02_design
     title: ПРОЕКТИРОВАНИЕ СИСТЕМЫ
     level: 1
-    words: 0
+    words: 60
+    guide: "Вводный абзац раздела: что рассматривается в подразделах и в каком порядке."
   - id: 02_01_database
     rules: design
     title: Проектирование базы данных
@@ -61,7 +63,8 @@ sections:
   - id: 03_development
     title: РАЗРАБОТКА СИСТЕМЫ
     level: 1
-    words: 0
+    words: 60
+    guide: "Вводный абзац раздела: что рассматривается в подразделах и в каком порядке."
   - id: 03_01_tools
     rules: development
     title: Выбор средств реализации

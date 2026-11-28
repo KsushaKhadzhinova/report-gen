@@ -146,6 +146,7 @@ class ReportWizard:
         topic = self._text(data, "topic", "4. Тема работы")
         teacher = initials(self._text(data, "teacher", "5. Проверяющий (ФИО или инициалы)"))
         student = self._student(data)
+        female = self._flag(data, "student_female", "   Подпись «Выполнила» (женский род)?", False)
         group = self._text(data, "group", "6. Группа")
         variant = self._text(data, "variant", "7. Номер варианта (как на титульном листе)")
         list_number_text = self._text(data, "list_number", "   Номер студента в списке группы")
@@ -166,7 +167,7 @@ class ReportWizard:
             variant=variant, list_number=list_number, controls=controls, control_questions=questions, control_total=total,
             work_number=number, topic=topic, repo_link=repo_link, repo_url=repo_url, repo_branch=repo_branch, language=language,
             screenshots=screenshots, appendices=appendices, listings=listings, year=year, city=city, faculty=faculty,
-            department=department, formats=list(formats), ordinal_style=str(self._value(data, "ordinal_style", "words")),
+            department=department, formats=list(formats), ordinal_style=str(self._value(data, "ordinal_style", "words")), student_female=female,
         ).normalized()
 
     def _formats(self, data: WizardInput) -> list[str]:

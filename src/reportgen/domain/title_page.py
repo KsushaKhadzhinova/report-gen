@@ -76,7 +76,7 @@ def _strict_title_page(meta: dict, value: dict) -> list[TitleLine]:
         lines += [*_blank(), TitleLine(CENTER, "на тему"), TitleLine(CENTER, meta["title"] if meta.get("work_type") else meta["title"].upper(), bold=True)]
     if meta.get("variant"):
         lines += [*_blank(), TitleLine(CENTER, f"Вариант {meta['variant']}")]
-    lines += _blank(4 if meta.get("variant") else 6)
+    lines += _blank(6 if meta.get("variant") else 8)   # блок подписей на две строки ниже прежнего
     if meta.get("group"):
         lines += [TitleLine(SIGNATURE, meta["group"], "Группа:"), *_blank()]
     lines.append(TitleLine(SIGNATURE, value["student"], meta.get("student_label") or "Выполнил:"))
