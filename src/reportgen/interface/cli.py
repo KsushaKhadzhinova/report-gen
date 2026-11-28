@@ -14,6 +14,7 @@ from reportgen.application.build_report import ALL_FORMATS, EmptyReportError, bu
 from reportgen.application.check_report import check_overlap, lint_report, list_open_questions
 from reportgen.application.fix_report import ReportFixer
 from reportgen.application.learn_style import learn_style
+from reportgen.application.prepare_work import prepare_work
 from reportgen.application.write_report import WritingContext
 from reportgen.domain.fix_options import FixOptions
 from reportgen.domain.outline import structure_from_outline
@@ -27,16 +28,20 @@ from reportgen.infrastructure.file_stores import FileStyleStore
 from reportgen.infrastructure.latex_compiler import LatexError, XelatexCompiler
 from reportgen.infrastructure.llm_client import LLMError, OpenAICompatibleModel
 from reportgen.infrastructure.outline_reader import read_outline
+from reportgen.infrastructure.page_fill import pdf_fill_issues
 from reportgen.infrastructure.pdf_audit import page_fill_issues
 from reportgen.infrastructure.profile_vault import EXPORT_FILE, LocalProfileStore, export_encrypted, import_encrypted
 from reportgen.infrastructure.prompt_library import load_prompt_catalog
 from reportgen.infrastructure.readers import DocumentProseSource, read_paragraphs
-from reportgen.infrastructure.scaffold import scaffold_project
+from reportgen.infrastructure.request_store import REQUEST_FILE, WizardProfileStore, read_request_file
+from reportgen.infrastructure.scaffold import scaffold_prepared_work, scaffold_project
 from reportgen.infrastructure.screen_capture import CaptureError, capture_project
 from reportgen.infrastructure.secret_store import KeyringSecretStore, SecretStoreUnavailable, migrate_env_file
 from reportgen.infrastructure.settings import read_data
 from reportgen.infrastructure.standard_store import FileStandardStore
+from reportgen.infrastructure.subject_catalog import SubjectCatalog
 from reportgen.interface import container, doctor, onboarding
+from reportgen.interface.wizard import Prompter, ReportWizard, run_wizard
 
 EXIT_OK, EXIT_PROBLEMS, EXIT_USAGE = 0, 1, 2
 SETUP_COMMANDS = {"start", "doctor"}
@@ -196,6 +201,78 @@ def cmd_init(args) -> int:
     return EXIT_OK
 
 
+WIZARD_FLAGS = {
+    "work_type": "work_type", "subject": "subject", "teacher": "teacher", "student": "student", "group": "group", "variant": "variant",
+    "list_number": "list_number", "controls": "controls", "questions": "control_questions", "questions_total": "control_total",
+    "work_number": "work_number", "topic": "topic", "repo": "repo_link", "repo_url": "repo_url", "repo_branch": "repo_branch",
+    "language": "language", "screenshots": "screenshots", "appendices": "appendices", "listings": "listings", "year": "year",
+    "female": "student_female", "city": "city", "faculty": "faculty", "department": "department", "formats": "formats", "ordinals": "ordinal_style",
+}
+
+
+def _structure_loader(name: str) -> dict:
+    custom = settings.home() / "structures" / f"{name}.yaml"
+    text = custom.read_text(encoding="utf-8") if custom.is_file() else read_data(f"{name}.yaml")
+    return yaml.safe_load(text)
+
+
+def _wizard_given(args) -> dict:
+    """Явные ответы: файл профиля, затем флаги (флаги важнее)."""
+    given: dict = read_request_file(Path(args.profile)) if getattr(args, "profile", None) else {}
+    for flag, key in WIZARD_FLAGS.items():
+        value = getattr(args, flag, None)
+        if value is not None:
+            given[key] = [f.strip() for f in value.split(",") if f.strip()] if key == "formats" else value
+    return given
+
+
+def _run_wizard(args, directory: Path, existing: dict | None = None) -> int:
+    forced_off = bool(getattr(args, "yes", False)) or bool(os.environ.get(NONINTERACTIVE_ENV))
+    interactive = sys.stdin.isatty() and not forced_off
+    store = WizardProfileStore()
+    saved = _saved_profile()
+    base = {"faculty": saved.faculty if saved else "", "department": saved.department if saved else ""}
+
+    def defaults(work_type: str) -> dict:
+        found = {k: v for k, v in base.items() if v}
+        found.update(store.defaults_for(work_type))
+        if saved and saved.supervisor and not found.get("teacher"):
+            found["teacher"] = saved.supervisor
+        if saved and saved.student and not found.get("student"):
+            found["student"] = saved.student
+        found.update(existing or {})
+        return found
+
+    catalog = SubjectCatalog.load()
+    request = run_wizard(ReportWizard(catalog, Prompter(interactive=interactive), defaults), _wizard_given(args), interactive)
+    prepared = prepare_work(request, catalog, _structure_loader)
+    scaffold_prepared_work(directory, prepared.meta, prepared.brief, prepared.structure, request.to_dict())
+    if not getattr(args, "no_save_profile", False):
+        store.save(request)
+    print(f"Создана работа: {directory}\nВид: {request.work.title}; разделов в структуре: {len(prepared.structure['sections'])}; вопросы: {request.control_questions or 'нет'}")
+    return EXIT_OK
+
+
+def cmd_new(args) -> int:
+    return _run_wizard(args, Path(args.directory))
+
+
+def _ensure_work(args) -> None:
+    """Перед сборкой: у работы без ответов мастера (нет request.yaml) в терминале предлагается пройти мастер; --ask запускает его заново."""
+    project = Path(args.project)
+    answers = project / REQUEST_FILE
+    if os.environ.get(NONINTERACTIVE_ENV) or not sys.stdin.isatty():
+        return
+    asked = getattr(args, "ask", False)
+    if answers.is_file() and not asked:
+        return
+    if (project / "meta.yaml").is_file() and not answers.is_file() and not asked:
+        if not Prompter().yes_no("У работы нет ответов мастера (request.yaml). Пройти мастер и обновить meta.yaml, структуру и сведения?", False):
+            return
+    existing = yaml.safe_load(answers.read_text(encoding="utf-8")) if answers.is_file() else None
+    _run_wizard(argparse.Namespace(profile=None, yes=False), project, existing)
+
+
 def cmd_style(args) -> int:
     store = FileStyleStore()
     if args.action == "learn":
@@ -257,7 +334,7 @@ def cmd_from_sample(args) -> int:
 
 def cmd_lint(args) -> int:
     if args.pdf:
-        issues = page_fill_issues(Path(args.pdf))
+        issues = page_fill_issues(Path(args.pdf)) + pdf_fill_issues(Path(args.pdf))
     elif args.docx:
         issues = DocxFormatService().audit(Path(args.docx))
     else:
@@ -338,6 +415,7 @@ def cmd_build(args) -> int:
 
 
 def cmd_make(args) -> int:
+    _ensure_work(args)
     screens = Path(args.project) / "screens.yaml"
     if screens.is_file() and (yaml.safe_load(screens.read_text(encoding="utf-8")) or {}).get("items"):
         print("Скриншоты:")
@@ -348,6 +426,39 @@ def cmd_make(args) -> int:
     cmd_lint(argparse.Namespace(docx=None, project=args.project))
     print("Сборка:")
     return cmd_build(argparse.Namespace(project=args.project, formats=args.formats))
+
+
+def _add_wizard_options(parser: argparse.ArgumentParser) -> None:
+    toggle = argparse.BooleanOptionalAction
+    parser.add_argument("--profile", help="файл с ответами (yaml); недостающее спросит мастер, а без терминала будет ошибка")
+    parser.add_argument("--yes", action="store_true", help="не задавать вопросов: брать флаги, файл профиля и сохранённые значения")
+    parser.add_argument("--no-save-profile", action="store_true", help="не сохранять ответы как значения по умолчанию")
+    parser.add_argument("--work-type", dest="work_type", help="lab, practical, coursework, thesis, essay или русское название")
+    parser.add_argument("--subject", help="дисциплина: ИТиВП, МБП или своё название")
+    parser.add_argument("--teacher", help="проверяющий: ФИО или инициалы")
+    parser.add_argument("--student", help="студент: ФИО или инициалы (в документ попадают инициалы)")
+    parser.add_argument("--group")
+    parser.add_argument("--female", action=toggle, default=None, help="подпись «Выполнила»")
+    parser.add_argument("--variant", help="номер варианта как на титульном листе")
+    parser.add_argument("--list-number", dest="list_number", type=int, help="номер студента в списке группы")
+    parser.add_argument("--controls", action=toggle, default=None, help="ответы на контрольные вопросы")
+    parser.add_argument("--questions", help="номера вопросов: 25,26,27 или 25-27; без флага по правилу n-1, n, n+1")
+    parser.add_argument("--questions-total", dest="questions_total", type=int, help="сколько всего вопросов в списке")
+    parser.add_argument("--work-number", dest="work_number")
+    parser.add_argument("--topic")
+    parser.add_argument("--repo", action=toggle, default=None, help="ссылка на репозиторий и ветку")
+    parser.add_argument("--repo-url", dest="repo_url")
+    parser.add_argument("--repo-branch", dest="repo_branch")
+    parser.add_argument("--language", choices=["ru", "en"])
+    parser.add_argument("--screenshots", action=toggle, default=None)
+    parser.add_argument("--appendices", action=toggle, default=None)
+    parser.add_argument("--listings", action=toggle, default=None)
+    parser.add_argument("--year")
+    parser.add_argument("--city")
+    parser.add_argument("--faculty")
+    parser.add_argument("--department")
+    parser.add_argument("--formats", help="docx, tex, pdf через запятую")
+    parser.add_argument("--ordinals", choices=["words", "digits"], help="порядковые числительные: словами или цифрой с окончанием")
 
 
 def _add_work_options(parser: argparse.ArgumentParser) -> None:
@@ -386,6 +497,9 @@ def build_parser() -> argparse.ArgumentParser:
     ui = add("ui", cmd_ui, "Веб-интерфейс с кнопками на этом компьютере")
     ui.add_argument("--host", default="127.0.0.1")
     ui.add_argument("--port", type=int, default=8765)
+    new = add("new", cmd_new, "Мастер: вопросы о работе, затем папка с шаблоном под вид работы и дисциплину")
+    new.add_argument("directory")
+    _add_wizard_options(new)
     init = add("init", cmd_init, "Создать папку работы")
     init.add_argument("directory")
     init.add_argument("--type", choices=["coursework", "lab"], default="coursework")
@@ -431,6 +545,7 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--formats", default=",".join(ALL_FORMATS))
     make = add("make", cmd_make, "Скриншоты, текст, проверка и сборка за один запуск")
     _add_work_options(make)
+    make.add_argument("--ask", action="store_true", help="заново пройти мастер перед сборкой")
     make.add_argument("--formats", default=",".join(ALL_FORMATS))
     return root
 

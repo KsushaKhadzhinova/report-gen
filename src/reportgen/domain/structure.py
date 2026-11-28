@@ -17,6 +17,7 @@ class Section:
     figures: tuple[str, ...] = ()
     kind: str = ""
     rules: str = ""
+    appendix: bool = False
 
     @property
     def is_container(self) -> bool:
@@ -36,6 +37,8 @@ class Section:
             data["kind"] = self.kind
         if self.rules:
             data["rules"] = self.rules
+        if self.appendix:
+            data["appendix"] = True
         return data
 
     @staticmethod
@@ -50,6 +53,7 @@ class Section:
             figures=tuple(data.get("figures", ())),
             kind=data.get("kind", ""),
             rules=data.get("rules", ""),
+            appendix=bool(data.get("appendix", False)),
         )
 
 

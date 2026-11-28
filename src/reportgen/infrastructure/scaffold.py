@@ -58,3 +58,22 @@ def scaffold_project(directory: Path, lab: bool = False, title: str = "") -> Pat
     for folder in WORK_FOLDERS:
         (directory / folder).mkdir(exist_ok=True)
     return directory
+
+
+def scaffold_prepared_work(directory: Path, meta: dict, brief: str, structure: dict, request_data: dict) -> Path:
+    """Создаёт папку работы по ответам мастера: meta.yaml, brief.md, structure.yaml и request.yaml (без ключей и паролей)."""
+    directory.mkdir(parents=True, exist_ok=True)
+    files = {
+        "meta.yaml": yaml.safe_dump(meta, allow_unicode=True, sort_keys=False),
+        "brief.md": brief,
+        "structure.yaml": yaml.safe_dump(structure, allow_unicode=True, sort_keys=False),
+        "request.yaml": yaml.safe_dump(request_data, allow_unicode=True, sort_keys=False),
+    }
+    for name, content in files.items():
+        (directory / name).write_text(content, encoding="utf-8")
+    for name, content in {"sources.txt": "", "screens.yaml": SCREENS_TEMPLATE}.items():
+        if not (directory / name).exists():
+            (directory / name).write_text(content, encoding="utf-8")
+    for folder in WORK_FOLDERS:
+        (directory / folder).mkdir(exist_ok=True)
+    return directory

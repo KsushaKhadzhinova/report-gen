@@ -117,3 +117,11 @@ def test_style_profile_keeps_statistics_but_no_author_text():
     assert "exemplars" not in profile.to_dict()
     assert "около" in style_hints(profile)
     assert style_hints(None) == ""
+
+
+def test_lint_finds_reference_to_appendix_table_with_letter_number():
+    blocks = parse(
+        "# Данные {app}\n\nДанные приведены в таблице А.1.\n\nТаблица: Данные\n\n| a | b |\n| - | - |\n| 1 | 2 |\n", "x.md"
+    )
+    assign_numbers(blocks)
+    assert not any("Нет ссылки на таблицу" in i.message for i in check_blocks(blocks))

@@ -10,6 +10,7 @@ from docx.shared import Cm, Mm, Pt
 from docx.text.paragraph import Paragraph
 
 from reportgen.domain import enterprise_standard as standard
+from reportgen.domain import language_rules as language
 from reportgen.domain.citations import CITATION_RE, parse_numbers
 from reportgen.domain.fix_options import FixOptions
 from reportgen.domain.lint_rules import Issue
@@ -52,6 +53,52 @@ def _is_caption(paragraph) -> bool:
 
 def _is_listing(paragraph) -> bool:
     return paragraph.style.name == standard.LISTING_STYLE
+
+
+def _breaks_word_rules(paragraph) -> bool:
+    return bool(language.find_forbidden_pronouns(paragraph.text) or language.find_past_be(paragraph.text))
+
+
+def _count_typography(document) -> int:
+    from docx.oxml.ns import qn as _qn
+
+    parents = [document.element.body] + [part._element for s in document.sections for part in (s.header, s.footer)]
+    count = 0
+    for parent in parents:
+        count += sum(any(char in (t.text or "") for char, _ in language.TYPOGRAPHY) for t in parent.iter(_qn("w:t")))
+        count += sum(br.get(_qn("w:type")) in (None, "textWrapping") for br in parent.iter(_qn("w:br")))
+    return count
+
+
+def _count_forced_page_breaks(document) -> int:
+    """Разрывы страницы после первого заголовка; перед приложением разрыв допустим."""
+    from docx.oxml.ns import qn as _qn
+
+    paragraphs = list(document.paragraphs)
+    start = next((i for i, p in enumerate(paragraphs) if _is_heading(p) and p.text.strip()), len(paragraphs))
+    count = 0
+    for index in range(start + 1, len(paragraphs)):
+        paragraph = paragraphs[index]
+        forced = paragraph.paragraph_format.page_break_before or any(br.get(_qn("w:type")) == "page" for br in paragraph._p.iter(_qn("w:br")))
+        following = paragraphs[index + 1].text.strip().lower() if index + 1 < len(paragraphs) else paragraph.text.strip().lower()
+        if forced and not (paragraph.text.strip().lower().startswith("приложение") or following.startswith("приложение")):
+            count += 1
+    return count
+
+
+def _count_empty_after_title(document) -> int:
+    """Пустые абзацы ищутся после первого заголовка: на титульном листе пустые строки задают расположение блоков."""
+    paragraphs = list(document.paragraphs)
+    start = next((i for i, p in enumerate(paragraphs) if _is_heading(p) and p.text.strip()), len(paragraphs))
+    return sum(_is_empty_paragraph(p) for p in paragraphs[start:])
+
+
+def _is_empty_paragraph(paragraph) -> bool:
+    """Пустой абзац без рисунка, разрыва страницы и поля: в Word он выглядит как лишняя пустая строка."""
+    if paragraph.text.strip():
+        return False
+    xml = paragraph._p.xml
+    return not any(marker in xml for marker in ("w:drawing", "w:br ", "w:fldChar", "w:sectPr", "w:pict", "w:object"))
 
 
 def _is_question(paragraph) -> bool:
@@ -205,11 +252,18 @@ class DocxFormatService:
             "абзацев с отступом слева или справа": sum(_has_side_indent(p) for p in body),
             "фрагментов, где курсив не совпадает с латиницей": count_wrong_italics(document),
         }
+        counts["абзацев с «я», «мы», «вы» или «был», «была», «были», «было»"] = sum(_breaks_word_rules(p) for p in body)
+        counts["мест с неразрывным пробелом, длинным тире, «ё» или ручным разрывом строки"] = _count_typography(document)
+        counts["принудительных разрывов страницы после титульного листа (страницы должны быть заполнены)"] = _count_forced_page_breaks(document)
+        counts["пустых абзацев после титульного листа"] = _count_empty_after_title(document)
         counts["заголовков с неверным выравниванием"] = sum(_heading_alignment_is_wrong(p) for p in document.paragraphs if _is_heading(p))
         counts["подписей таблиц не по левому краю"] = sum(
             _alignment(p) != WD_ALIGN_PARAGRAPH.LEFT for p in document.paragraphs if _is_table_caption(p)
         )
         issues += [Issue("error", path.name, f"{count} {label}") for label, count in counts.items() if count]
+        capitals = sum(language.is_all_capitals(p.text) for p in document.paragraphs if _is_heading(p) and p.text.strip())
+        if capitals:
+            issues.append(Issue("warning", path.name, f"{capitals} заголовков набраны прописными: в отчётах по практическим и лабораторным заголовки строчные (в курсовом и дипломном допустимы прописные)"))
         return issues
 
     def fix(self, source: Path, output: Path, options: FixOptions = FixOptions()) -> int:

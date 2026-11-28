@@ -15,6 +15,7 @@ from PIL import Image
 from reportgen.domain import enterprise_standard as standard
 from reportgen.domain.blocks import Block, Kind
 from reportgen.domain.title_page import CENTER, FIELD, SIGNATURE, build_title_page
+from reportgen.infrastructure.docx_normalize import normalize_document
 from reportgen.infrastructure.safe_paths import resolve_inside
 
 INLINE_RE = re.compile(r"(`[^`]+`|\*[^*]+\*)")
@@ -264,6 +265,12 @@ def _list(doc: Document, block: Block) -> None:
 
 class DocxRenderer:
     def render(self, blocks: list[Block], meta: dict, base_dir: Path, output: Path) -> Path:
+        from reportgen.domain import strict_layout
+
+        if strict_layout.is_strict(meta):
+            from reportgen.infrastructure.docx_strict import StrictDocxRenderer
+
+            return StrictDocxRenderer().render(blocks, meta, base_dir, output)
         doc = Document()
         _configure_styles(doc)
         _configure_listing_style(doc)
@@ -277,6 +284,7 @@ class DocxRenderer:
             self._render_block(doc, block, base_dir)
         _request_field_update(doc)
         output.parent.mkdir(parents=True, exist_ok=True)
+        normalize_document(doc, meta)
         doc.save(output)
         return output
 
